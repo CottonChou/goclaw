@@ -502,12 +502,11 @@ func (v *Validator) validateWebSocketConfig(ws *WebSocketConfig) error {
 // validateMemory validates memory configuration
 func (v *Validator) validateMemory(cfg *Config) error {
 	if cfg.Memory.Backend == "" {
-		return errors.InvalidConfig("memory backend cannot be empty")
+		return nil
 	}
-
-	validBackends := []string{"builtin", "qmd"}
+	validBackends := []string{"mdfirst", "builtin", "qmd"} // builtin/qmd retained for backward-compat (auto-migrated)
 	if !slices.Contains(validBackends, cfg.Memory.Backend) {
-		return errors.InvalidConfig(fmt.Sprintf("invalid memory backend: %s", cfg.Memory.Backend))
+		return errors.InvalidConfig(fmt.Sprintf("invalid memory backend: %s (only 'mdfirst' is supported)", cfg.Memory.Backend))
 	}
 
 	return nil

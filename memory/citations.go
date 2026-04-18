@@ -6,8 +6,11 @@ import (
 	"strings"
 )
 
-// formatCitation formats a citation string for a memory entry
+// FormatCitation formats a citation string for a memory entry.
 // Format: path/to/file.md#L10-L20 (includes end line if available)
+func FormatCitation(ve *VectorEmbedding) string { return formatCitation(ve) }
+
+// formatCitation formats a citation string for a memory entry (internal).
 func formatCitation(ve *VectorEmbedding) string {
 	var parts []string
 

@@ -377,59 +377,46 @@ type ApprovalsConfig struct {
 	Allowlist []string `mapstructure:"allowlist" json:"allowlist"` // 工具允许列表
 }
 
-// MemoryConfig 记忆配置
+// MemoryConfig 记忆配置（markdown-first，无 SQLite，无 QMD/Node 依赖）
 type MemoryConfig struct {
-	Backend string              `mapstructure:"backend" json:"backend"` // "builtin" | "qmd"
-	Builtin BuiltinMemoryConfig `mapstructure:"builtin" json:"builtin"`
-	QMD     QMDConfig           `mapstructure:"qmd" json:"qmd"`
+	Backend string         `mapstructure:"backend" json:"backend"` // 仅支持 "mdfirst"
+	MdFirst MdFirstConfig  `mapstructure:"mdfirst" json:"mdfirst"`
 }
 
-// BuiltinMemoryConfig 内置 SQLite 记忆配置
-type BuiltinMemoryConfig struct {
-	Enabled      bool   `mapstructure:"enabled" json:"enabled"`
-	DatabasePath string `mapstructure:"database_path" json:"database_path"`
-	AutoIndex    bool   `mapstructure:"auto_index" json:"auto_index"`
+// MdFirstConfig 配置 markdown-first 后端
+//
+// Markdown 文件本身就是数据；这里只声明扫描根目录、过滤规则、索引存放位置
+// 以及增量更新策略。索引（catalog.json + embeddings.bin）放在 IndexDir，
+// 即便整体删除，也可以通过 `goclaw memory index` 完整重建。
+type MdFirstConfig struct {
+	Enabled  bool     `mapstructure:"enabled" json:"enabled"`
+	Roots    []string `mapstructure:"roots" json:"roots"`         // 要扫描的目录列表，空则使用 workspace
+	Includes []string `mapstructure:"includes" json:"includes"`   // 包含 glob，默认 ["**/*.md"]
+	Excludes []string `mapstructure:"excludes" json:"excludes"`   // 排除 glob (按 basename 匹配)
+	IndexDir string   `mapstructure:"index_dir" json:"index_dir"` // 索引目录，默认 <workspace>/.memory/index
+
+	// Watch 配置文件监听增量索引
+	Watch MdWatchConfig `mapstructure:"watch" json:"watch"`
+	// Embedding 配置（OpenAI 兼容）
+	Embedding MdEmbeddingConfig `mapstructure:"embedding" json:"embedding"`
+
+	// AutoIndex 控制启动时是否扫描全部文件做一次冷索引
+	AutoIndex bool `mapstructure:"auto_index" json:"auto_index"`
 }
 
-// QMDConfig QMD 记忆配置
-type QMDConfig struct {
-	Command        string      `mapstructure:"command" json:"command"`                 // "qmd"
-	Enabled        bool        `mapstructure:"enabled" json:"enabled"`                 // 默认 false（需显式启用）
-	IncludeDefault bool        `mapstructure:"include_default" json:"include_default"` // 是否索引默认记忆文件
-	Paths          []QMDPath   `mapstructure:"paths" json:"paths"`                     // 额外索引路径
-	Sessions       QMDSessions `mapstructure:"sessions" json:"sessions"`               // 会话索引配置
-	Update         QMDUpdate   `mapstructure:"update" json:"update"`                   // 更新配置
-	Limits         QMDLimits   `mapstructure:"limits" json:"limits"`                   // 搜索限制
+// MdWatchConfig 监听配置
+type MdWatchConfig struct {
+	Enabled  bool          `mapstructure:"enabled" json:"enabled"`   // 是否开启 fsnotify
+	Debounce time.Duration `mapstructure:"debounce" json:"debounce"` // 默认 500ms
 }
 
-// QMDPath QMD 索引路径配置
-type QMDPath struct {
-	Name    string `mapstructure:"name" json:"name"`
-	Path    string `mapstructure:"path" json:"path"`
-	Pattern string `mapstructure:"pattern" json:"pattern"` // 如 "**/*.md"
-}
-
-// QMDSessions QMD 会话索引配置
-type QMDSessions struct {
-	Enabled       bool   `mapstructure:"enabled" json:"enabled"`
-	ExportDir     string `mapstructure:"export_dir" json:"export_dir"`
-	RetentionDays int    `mapstructure:"retention_days" json:"retention_days"` // 默认 30
-}
-
-// QMDUpdate QMD 更新配置
-type QMDUpdate struct {
-	Interval       time.Duration `mapstructure:"interval" json:"interval"`               // 默认 5m
-	OnBoot         bool          `mapstructure:"on_boot" json:"on_boot"`                 // 默认 true
-	EmbedInterval  time.Duration `mapstructure:"embed_interval" json:"embed_interval"`   // 默认 60m
-	CommandTimeout time.Duration `mapstructure:"command_timeout" json:"command_timeout"` // 默认 30s
-	UpdateTimeout  time.Duration `mapstructure:"update_timeout" json:"update_timeout"`   // 默认 120s
-}
-
-// QMDLimits QMD 搜索限制配置
-type QMDLimits struct {
-	MaxResults      int `mapstructure:"max_results" json:"max_results"`             // 默认 6
-	MaxSnippetChars int `mapstructure:"max_snippet_chars" json:"max_snippet_chars"` // 默认 700
-	TimeoutMs       int `mapstructure:"timeout_ms" json:"timeout_ms"`               // 默认 4000
+// MdEmbeddingConfig embedding 提供方
+type MdEmbeddingConfig struct {
+	Provider  string `mapstructure:"provider" json:"provider"`     // "openai" | "gemini"
+	Model     string `mapstructure:"model" json:"model"`           // 默认 text-embedding-3-small
+	APIKey    string `mapstructure:"api_key" json:"api_key"`       // 留空则取 models.providers
+	BaseURL   string `mapstructure:"base_url" json:"base_url"`     // 兼容代理
+	Dimension int    `mapstructure:"dimension" json:"dimension"`   // 仅记录用，校验
 }
 
 // ThreadBindingConfig 线程绑定配置
